@@ -15,7 +15,6 @@ TICKETS_MD = DATA_DIR / "번호.md"        # 구매 번호
 RESULTS_CSV = REPORTS_DIR / "results.csv"
 REPORT_MD = REPORTS_DIR / "REPORT.md"
 
-SHEET_ID = "1-e3B0zFB2N_vIFFAWEXsF3wdxujUqJ42ep7C8pX8XzM"
 NUM_COLS = ["번호1", "번호2", "번호3", "번호4", "번호5", "번호6"]
 TOTAL_COMBOS = comb(45, 6)  # 8,145,060
 TICKET_PRICE = 1_000

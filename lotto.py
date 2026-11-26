@@ -4,7 +4,6 @@
   python lotto.py update 1251 3 7 12 25 33 41 +9   # 당첨번호 입력 → 채점 → 통계 갱신
   python lotto.py generate [--save]                 # 다음 회차 번호 생성 (--save: data/번호.md에 추가)
   python lotto.py report                            # 채점/통계만 다시 계산
-  python lotto.py import-sheet                      # 구글 시트에서 당첨번호 전체를 다시 받기
 """
 from __future__ import annotations
 
@@ -85,13 +84,6 @@ def cmd_report(_):
     print_summary(scored)
 
 
-def cmd_import_sheet(_):
-    df = la.import_sheet()
-    la.save_draws(df)
-    print(f"[저장] data/draws.csv: {len(df)}회차 (최신 {int(df['회차'].max())}회)")
-    cmd_report(None)
-
-
 def main():
     ap = argparse.ArgumentParser(description="로또분석")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -112,7 +104,6 @@ def main():
     g.add_argument("--save", action="store_true", help="data/번호.md에 추가")
     g.set_defaults(func=cmd_generate)
     sub.add_parser("report", help="채점/통계 다시 계산").set_defaults(func=cmd_report)
-    sub.add_parser("import-sheet", help="구글 시트에서 당첨번호 받기").set_defaults(func=cmd_import_sheet)
     a = ap.parse_args()
     try:
         a.func(a)

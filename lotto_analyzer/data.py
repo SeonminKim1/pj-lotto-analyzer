@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .config import DEFAULT_SEED, DRAWS_CSV, NUM_COLS, PARAMS_CSV, SHEET_ID, TICKETS_MD
+from .config import DEFAULT_SEED, DRAWS_CSV, NUM_COLS, PARAMS_CSV, TICKETS_MD
 
 WEEKDAYS = "월화수목금토일"
 
@@ -37,18 +37,6 @@ def save_draws(df: pd.DataFrame, path: Path | str = DRAWS_CSV) -> None:
     out.insert(2, "요일", out["추첨일"].map(lambda d: WEEKDAYS[d.weekday()]))
     out["추첨일"] = out["추첨일"].dt.strftime("%Y-%m-%d")
     out.to_csv(path, index=False)
-
-
-def import_sheet(sheet_id: str = SHEET_ID) -> pd.DataFrame:
-    """구글 시트에서 당첨번호를 받는다. 추첨일은 회차로 계산한 토요일을 쓰고 시트 날짜와 대조한다."""
-    df = pd.read_excel(f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=xlsx")
-    calc = df["회차"].map(lambda r: pd.Timestamp(draw_date_of(r)))
-    sheet = pd.to_datetime(df["추첨일"].astype(str).str.replace(".", "-", regex=False), errors="coerce")
-    bad = df.loc[sheet.notna() & (sheet != calc), "회차"].tolist()
-    if bad:
-        raise ValueError(f"시트 추첨일이 토요일 계산과 다른 회차: {bad}")
-    df["추첨일"] = calc
-    return df[["회차", "추첨일", *NUM_COLS, "보너스"]].sort_values("회차", ascending=False).reset_index(drop=True)
 
 
 def add_draw(df: pd.DataFrame, round_no: int, numbers: list[int], bonus: int, draw_date: date | None = None) -> pd.DataFrame:

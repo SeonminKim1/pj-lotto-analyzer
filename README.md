@@ -94,7 +94,7 @@ pj-lotto-analyzer/
 ├── README.md
 ├── CLAUDE.md                   # Claude Code용 프로젝트 규칙
 ├── requirements.txt
-├── lotto.py                    # CLI: weekly / update / generate / report / import-sheet
+├── lotto.py                    # CLI: weekly / update / generate / report
 ├── lotto_analyzer/             # 분석 패키지 (import lotto_analyzer as la)
 │   ├── config.py               #   경로, 상수
 │   ├── data.py                 #   당첨번호·변수·구매번호 입출력, 날짜(요일) 처리
@@ -102,7 +102,7 @@ pj-lotto-analyzer/
 │   ├── scoring.py              #   채점, 무작위 기준 확률 (가설과 무관)
 │   └── report.py               #   reports/ 생성
 ├── data/                       # 입력 (사람이 관리)
-│   ├── draws.csv               #   역대 당첨번호: 회차, 추첨일, 요일, 번호1~6, 보너스
+│   ├── draws.csv               #   역대 당첨번호 원본: 회차, 추첨일, 요일, 번호1~6, 보너스
 │   ├── params.csv              #   변수 이력
 │   └── 번호.md                  #   회차별 구매 번호 (`NNNN회` 아래 `• A: 1, 2, 3, 4, 5, 6`)
 ├── reports/                    # 출력 (자동 생성, 직접 수정 금지)
@@ -113,5 +113,3 @@ pj-lotto-analyzer/
 │   └── archive/                #   Colab 시절 노트북
 └── .claude/skills/lotto-weekly/  # Claude Code /lotto-weekly 스킬
 ```
-
-역대 당첨번호 원본은 [구글 시트](https://docs.google.com/spreadsheets/d/1-e3B0zFB2N_vIFFAWEXsF3wdxujUqJ42ep7C8pX8XzM/edit?usp=sharing)에 있고, `lotto.py import-sheet`로 `data/draws.csv`를 다시 받을 수 있습니다.
