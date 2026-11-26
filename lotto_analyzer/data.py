@@ -105,3 +105,24 @@ def append_tickets_md(target_round: int, tickets: list[list[int]], path: Path | 
     lines = [f"{target_round}회", ""]
     lines += [f"• {chr(65 + i)}: {', '.join(map(str, nums))}" for i, nums in enumerate(tickets)]
     path.write_text("\n".join(lines) + "\n\n" + old.lstrip("\n"), encoding="utf-8")
+
+
+def remove_tickets_md(target_round: int, path: Path | str = TICKETS_MD) -> bool:
+    """번호.md에서 target_round 블록을 지운다(아직 추첨 전 번호를 다시 만들 때)."""
+    path = Path(path)
+    text = path.read_text(encoding="utf-8")
+    new = re.sub(rf"^[^\S\n]*#*[^\S\n]*{target_round}회[^\n]*\n(?:(?![^\S\n]*#*[^\S\n]*\d+회)[^\n]*\n)*", "", text, count=1, flags=re.M)
+    if new == text:
+        return False
+    path.write_text(new.lstrip("\n"), encoding="utf-8")
+    return True
+
+
+def add_params(start_round: int, round_n: int, seed: int, coverage: float, memo: str, path: Path | str = PARAMS_CSV) -> None:
+    """변수 이력에 새 줄을 추가한다. 이미 그 회차 줄이 있으면 오류."""
+    params = load_params(path)
+    if start_round <= int(params["적용시작회차"].max()):
+        raise ValueError(f"params.csv에 {start_round}회 이후 적용 기록이 이미 있습니다.")
+    row = {"적용시작회차": start_round, "적용시작일": fmt_date(draw_date_of(start_round)),
+           "round_n": round_n, "seed": seed, "coverage": coverage, "메모": memo}
+    pd.concat([params, pd.DataFrame([row])]).to_csv(path, index=False)

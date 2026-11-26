@@ -4,6 +4,8 @@
   python lotto.py update 1251 3 7 12 25 33 41 +9   # 당첨번호 입력 → 채점 → 통계 갱신
   python lotto.py generate [--save]                 # 다음 회차 번호 생성 (--save: data/번호.md에 추가)
   python lotto.py report                            # 채점/통계만 다시 계산
+  python lotto.py suggest                           # 변수 변경 후보 보기
+  python lotto.py set-params --round-n 100          # 다음 회차부터 변수 변경 (+ 번호 다시 생성)
 """
 from __future__ import annotations
 
@@ -69,8 +71,51 @@ def cmd_generate(a):
         print("[저장] data/번호.md 맨 위에 추가")
 
 
+def show_suggestion(force: bool = False) -> None:
+    """현재 변수로 DRY_SPELL_ROUNDS회 이상 연속 무당첨이면 round_n 후보를 보여준다."""
+    df = la.load_draws()
+    scored = la.score_tickets(la.load_tickets(), df, la.load_params())
+    d = la.dry_spell(scored)
+    if d["회차수"] < la.DRY_SPELL_ROUNDS and not force:
+        return
+    cur = la.params_for(int(df["회차"].max()) + 1, la.load_params())
+    tag = "[제안]" if d["회차수"] >= la.DRY_SPELL_ROUNDS else "[참고]"
+    print(f"{tag} 현재 변수(round_n={cur['round_n']})로 {d['회차수']}회차 {d['장수']}장 연속 무당첨 "
+          f"(기준 {la.DRY_SPELL_ROUNDS}회차). 무작위로 사도 이럴 확률 {d['무작위확률'] * 100:.0f}%.")
+    cmp = la.compare_params(df, la.ROUND_N_CANDIDATES, cur["coverage"], la.SUGGEST_LOOKBACK)
+    print(f"  최근 {la.SUGGEST_LOOKBACK}회 walk-forward 조합 적중률 (당첨 확률과는 무관, 차이는 대부분 우연):")
+    for _, r in cmp.iterrows():
+        mark = " ← 현재" if r["round_n"] == cur["round_n"] else ""
+        print(f"    round_n={int(r['round_n']):>3}: {r['적중률'] * 100:5.1f}% (무작위 {r['무작위기대'] * 100:4.1f}%, "
+              f"차이 {r['차이'] * 100:+5.1f}%p){mark}")
+    best = cmp[cmp["round_n"] != cur["round_n"]].iloc[0]
+    print(f"  바꾸려면 (번호를 사기 전에): lotto.py set-params --round-n {int(best['round_n'])} --replace")
+
+
+def cmd_suggest(_):
+    show_suggestion(force=True)
+
+
+def cmd_set_params(a):
+    df = la.load_draws()
+    target = int(df["회차"].max()) + 1
+    cur = la.params_for(target, la.load_params())
+    rn = a.round_n or cur["round_n"]
+    seed = a.seed if a.seed is not None else cur["seed"]
+    cov = a.coverage or cur["coverage"]
+    if (la.load_tickets()["회차"] == target).any() and not a.replace:
+        raise ValueError(f"data/번호.md에 {target}회 번호가 이미 있습니다. 아직 사지 않았다면 --replace로 다시 만드세요.")
+    la.add_params(target, rn, seed, cov, f"{la.fmt_date(date.today())} 변경")
+    print(f"[저장] data/params.csv: {target}회부터 round_n={rn}, seed={seed}, coverage={cov}")
+    if la.remove_tickets_md(target):
+        print(f"[삭제] data/번호.md의 기존 {target}회 번호")
+    a.games, a.round_n, a.seed, a.coverage, a.save = 5, None, None, None, True
+    cmd_generate(a)
+
+
 def cmd_weekly(a):
     cmd_update(a)
+    show_suggestion()
     target = a.round + 1
     if (la.load_tickets()["회차"] == target).any():
         print(f"[건너뜀] data/번호.md에 이미 {target}회 번호가 있습니다.")
@@ -104,6 +149,13 @@ def main():
     g.add_argument("--save", action="store_true", help="data/번호.md에 추가")
     g.set_defaults(func=cmd_generate)
     sub.add_parser("report", help="채점/통계 다시 계산").set_defaults(func=cmd_report)
+    sub.add_parser("suggest", help="변수 변경 후보 보기").set_defaults(func=cmd_suggest)
+    sp = sub.add_parser("set-params", help="다음 회차부터 변수 변경 후 번호 다시 생성")
+    sp.add_argument("--round-n", type=int)
+    sp.add_argument("--seed", type=int)
+    sp.add_argument("--coverage", type=float)
+    sp.add_argument("--replace", action="store_true", help="이미 만든 다음 회차 번호를 지우고 다시 생성 (사기 전에만)")
+    sp.set_defaults(func=cmd_set_params)
     a = ap.parse_args()
     try:
         a.func(a)

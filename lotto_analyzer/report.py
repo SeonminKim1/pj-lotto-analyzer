@@ -1,10 +1,12 @@
 """통계 리포트(reports/REPORT.md)와 채점 결과(reports/results.csv) 생성."""
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 
 from . import strategy_v1 as strategy
-from .config import NUM_COLS, REPORT_MD, REPORTS_DIR, RESULTS_CSV
+from .config import NUM_COLS, README_MD, REPORT_MD, REPORTS_DIR, RESULTS_CSV
 from .data import draw_date_of, fmt_date, load_draws, load_params, load_tickets, params_for
 from .scoring import EXPECTED_MATCH, EXPECTED_RETURN, P_WIN, match_prob, score_tickets, summarize
 
@@ -98,8 +100,45 @@ def build_report(df: pd.DataFrame, scored: pd.DataFrame, params: pd.DataFrame) -
     return "\n".join(L) + "\n"
 
 
+README_START, README_END = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
+
+
+def build_readme_results(df: pd.DataFrame, scored: pd.DataFrame) -> str:
+    """README '가설 검증 결과' 구간."""
+    s = summarize(scored)
+    p = s["이하확률"]
+    verdict = "무작위보다 나쁨" if p < 0.05 else "무작위보다 좋음" if p > 0.95 else "무작위로 산 것과 차이 없음"
+    sp = lambda d: fmt_date(d).replace("(", " (")  # README는 '2026-11-21 (토)' 형식
+    return "\n".join([
+        f"기준 회차 : {int(df['회차'].max())}회 / {sp(df['추첨일'].max())} / 업데이트일 : {sp(date.today())}",
+        "",
+        "| 지표 | 가설로 산 번호 | 무작위로 샀다면 |",
+        "|---|---|---|",
+        f"| 구매 | {s['장수']}장 | {s['장수']}장 |",
+        f"| 5등 이상 당첨 | {s['당첨장수']}장 ({_pct(s['당첨률'])}) | {s['기대당첨장수']:.1f}장 ({_pct(P_WIN)}) |",
+        f"| 한 장당 맞힌 번호 수 | {s['평균일치']:.2f}개 | {EXPECTED_MATCH:.2f}개 |",
+        f"| 회수율 (당첨금 ÷ 구매액) | {_pct(s['회수율'], 1)} | {_pct(EXPECTED_RETURN, 1)} |",
+        "",
+        f"**결론: {verdict}**",
+        "",
+        "자세한 결과: [reports/REPORT.md](reports/REPORT.md)",
+    ])
+
+
+def update_readme(df: pd.DataFrame, scored: pd.DataFrame) -> None:
+    """README의 RESULTS 구간만 바꾼다. 표시가 없으면 건드리지 않는다."""
+    if not README_MD.exists():
+        return
+    text = README_MD.read_text(encoding="utf-8")
+    if README_START not in text or README_END not in text:
+        return
+    head, rest = text.split(README_START, 1)
+    _, tail = rest.split(README_END, 1)
+    README_MD.write_text(f"{head}{README_START}\n{build_readme_results(df, scored)}\n{README_END}{tail}", encoding="utf-8")
+
+
 def refresh(df: pd.DataFrame | None = None) -> tuple[pd.DataFrame, str]:
-    """번호.md 채점 → reports/results.csv, reports/REPORT.md 갱신."""
+    """번호.md 채점 → reports/results.csv, reports/REPORT.md, README 성과 구간 갱신."""
     df = load_draws() if df is None else df
     params = load_params()
     scored = score_tickets(load_tickets(), df, params)
@@ -107,4 +146,5 @@ def refresh(df: pd.DataFrame | None = None) -> tuple[pd.DataFrame, str]:
     scored.to_csv(RESULTS_CSV, index=False)
     report = build_report(df, scored, params)
     REPORT_MD.write_text(report, encoding="utf-8")
+    update_readme(df, scored)
     return scored, report

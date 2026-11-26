@@ -143,3 +143,16 @@ def summarize_backtest(bt: pd.DataFrame) -> dict:
         "실제적중률": bt["hit"].mean() if n else float("nan"),
         "무작위기대적중률": bt["random_rate"].mean() if n else float("nan"),
     }
+
+
+def compare_params(df: pd.DataFrame, candidates, coverage: float = 0.5, lookback: int = 52) -> pd.DataFrame:
+    """최근 lookback회를 walk-forward로 평가해 round_n 후보별 조합 적중률을 비교한다.
+    조합 적중은 당첨과 다르며, 후보 간 차이는 대부분 우연 범위다."""
+    end = int(df["회차"].max())
+    rows = []
+    for rn in candidates:
+        bt = walk_forward(df, end - lookback + 1, end, rn, coverage)
+        sm = summarize_backtest(bt)
+        rows.append({"round_n": rn, "회차수": sm["회차수"], "적중률": sm["실제적중률"],
+                     "무작위기대": sm["무작위기대적중률"], "차이": sm["실제적중률"] - sm["무작위기대적중률"]})
+    return pd.DataFrame(rows).sort_values("차이", ascending=False).reset_index(drop=True)

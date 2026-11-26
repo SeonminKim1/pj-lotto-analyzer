@@ -91,3 +91,17 @@ def summarize(scored: pd.DataFrame) -> dict:
         "평균일치": done["일치"].mean() if n else float("nan"),
         "이하확률": binom_cdf(wins, n, P_WIN) if n else float("nan"),
     }
+
+
+def dry_spell(scored: pd.DataFrame) -> dict:
+    """현재 변수 세트에서 최근부터 거슬러 연속 무당첨 회차 수와, 무작위로도 그만큼 무당첨일 확률."""
+    done = scored[scored["일치"].notna()]
+    if done.empty:
+        return {"회차수": 0, "장수": 0, "무작위확률": 1.0, "변수세트": None}
+    cur = done.loc[done["회차"].idxmax(), "변수세트"]
+    rounds, tickets = 0, 0
+    for _, g in done[done["변수세트"] == cur].groupby("회차", sort=False):
+        if g["등수"].notna().any():
+            break
+        rounds, tickets = rounds + 1, tickets + len(g)
+    return {"회차수": rounds, "장수": tickets, "무작위확률": (1 - P_WIN) ** tickets, "변수세트": cur}
